@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>План дня для двох</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Макет: одна колонка до 480px, липка шапка з датою, список справ зі смужкою кольору власника, дії в нижньому листі. */
+:root{--bg:#f2f5f9;--surface:#fff;--ink:#132033;--muted:#566479;--line:#dbe2ec;--a:#1d7f95;--b:#cf3f6c;--both:#b87a06;--warn:#b4400c;--ok:#2a8f64;--display:'Unbounded','Onest',system-ui,sans-serif;--body:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1522;--surface:#172134;--ink:#e8edf5;--muted:#9aa8bf;--line:#26344d;--a:#4fb3c7;--b:#f06f9b;--both:#e0aa3e;--warn:#fb923c;--ok:#4cc38a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1522;--surface:#172134;--ink:#e8edf5;--muted:#9aa8bf;--line:#26344d;--a:#4fb3c7;--b:#f06f9b;--both:#e0aa3e;--warn:#fb923c;--ok:#4cc38a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+<style>
+.app{max-width:480px;margin:0 auto;padding:0 16px calc(104px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.brand{font:600 11px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.right{display:flex;align-items:center;gap:8px}
+.status{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--both)}
+.ibtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
+.ibtn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn:disabled{opacity:.4;cursor:default}
+.date-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
+.date-txt{min-width:0}
+h1{margin:0;font:600 27px/1.1 var(--display);letter-spacing:-.01em;text-wrap:balance}
+.sub{margin-top:6px;color:var(--muted);font-size:14px}
+.nav{display:flex;gap:8px;flex:none}
+.today-btn{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer}
+</style>
+<header class="top">
+  <div class="top-row">
+    <span class="brand">План дня</span>
+    <div class="right">
+      <span class="status" id="status" aria-live="polite"><i class="dot" id="dot"></i><span id="status-txt">Підключення…</span></span>
+    </div>
+  </div>
+  <div class="date-row">
+    <div class="date-txt"><h1 id="h-date"></h1><div class="sub" id="h-sub"></div></div>
+    <div class="nav">
+      <button class="today-btn" id="btn-today" type="button" hidden>Сьогодні</button>
+      <button class="ibtn" id="btn-prev" type="button" aria-label="Попередній день"></button>
+      <button class="ibtn" id="btn-next" type="button" aria-label="Наступний день"></button>
+    </div>
+  </div>
+</header>
+
+<style>
+.banner{margin:4px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:14px;color:var(--muted)}
+.prog{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.prog-top{display:flex;align-items:baseline;gap:6px}
+.prog-num{font:600 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.prog-den{font:500 16px/1 var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.prog-lbl{margin-left:6px;color:var(--muted);font-size:14px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--ok);transition:width .3s}
+.prog-who{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.prog-who span{display:inline-flex;align-items:center;gap:6px}
+.prog-who i{width:8px;height:8px;border-radius:50%;background:var(--wc)}
+[data-who="1"]{--wc:var(--a)}[data-who="2"]{--wc:var(--b)}[data-who="both"]{--wc:var(--both)}
+.filters{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.fbtn{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:7px}
+.fbtn i{width:8px;height:8px;border-radius:50%;background:var(--wc,var(--muted))}
+.fbtn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+</style>
+<div class="banner" id="banner" hidden></div>
+<section id="progress" aria-label="Прогрес дня"></section>
+<nav class="filters" id="filters" aria-label="Чиї справи показувати"></nav>
+
+<style>
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sec{margin:14px 2px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.task{display:flex;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.task::before{content:"";width:5px;background:var(--wc);flex:none}
+.chk{width:54px;display:grid;place-items:center;background:none;border:0;cursor:pointer;flex:none;padding:0}
+.chk span{width:26px;height:26px;border-radius:50%;border:2px solid var(--wc);display:grid;place-items:center;transition:background .15s}
+.chk svg{width:14px;height:14px;stroke:var(--surface);fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.task.done .chk span{background:var(--wc)}
+.task.done .chk svg{opacity:1}
+.tbody{flex:1;min-width:0;text-align:left;background:none;border:0;padding:12px 14px 12px 0;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.tt{font-weight:500;overflow-wrap:anywhere}
+.task.done .tt{text-decoration:line-through;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted)}
+.tm{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+.tm.late{color:var(--warn)}
+.who-chip{display:inline-flex;align-items:center;gap:6px}
+.who-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--wc)}
+.empty{text-align:center;padding:36px 12px;color:var(--muted)}
+.empty h2{margin:0 0 6px;font:600 18px/1.2 var(--display);color:var(--ink)}
+.empty p{margin:0 0 16px}
+.empty .row{display:flex;flex-direction:column;gap:8px;align-items:center}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.danger{color:var(--warn)}
+.carry{margin-top:14px;width:100%}
+</style>
+<main>
+  <div id="list"></div>
+  <div id="carry"></div>
+</main>
+
+</div>
+
+<style>
+.fab{position:fixed;right:max(16px,calc(50% - 224px));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:18px;border:0;background:var(--ink);cursor:pointer;display:grid;place-items:center;z-index:6;box-shadow:0 8px 22px rgba(10,20,40,.28)}
+.fab svg{width:26px;height:26px;stroke:var(--bg);stroke-width:2.6;fill:none;stroke-linecap:round}
+.scrim{position:fixed;inset:0;background:rgba(8,12,20,.5);z-index:20}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,480px);max-height:92%;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));z-index:21;box-shadow:0 -10px 40px rgba(8,12,20,.3);animation:rise .2s ease-out}
+@keyframes rise{from{transform:translate(-50%,28px);opacity:0}}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.sh-head h2{margin:0;font:600 18px/1.2 var(--display)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field>label,.field>.lbl{font-size:13px;font-weight:600;color:var(--muted)}
+.inp{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.timebox{display:flex;gap:6px}
+.timebox .inp{min-width:0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg button[aria-pressed=true]{border-color:var(--wc);background:color-mix(in srgb,var(--wc) 16%,var(--surface));font-weight:600}
+.seg.two-col{grid-template-columns:1fr 1fr}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px dashed var(--line);background:none;cursor:pointer;font-size:14px;color:var(--muted)}
+.actions{display:flex;gap:8px;margin-top:6px}
+.actions .btn{flex:1}
+.note{font-size:13px;color:var(--muted);margin:0 0 12px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92%,440px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(8,12,20,.3)}
+</style>
+<button class="fab" id="fab" type="button" aria-label="Додати справу"></button>
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Форма" hidden><div id="sheet-body"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+/* Адреса API бот сам підставляє в посилання застосунку (параметр ?api=). Редагувати файл не треба. */
+var API_URL=(function(){
+  try{
+    var a=new URLSearchParams(location.search).get('api');
+    return a&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(a)?a:'';
+  }catch(e){return ''}
+})();
+
+var tgw=window.Telegram&&window.Telegram.WebApp;
+var initData=(tgw&&tgw.initData)||'';
+function applyTheme(){if(tgw&&tgw.colorScheme)document.documentElement.setAttribute('data-theme',tgw.colorScheme==='dark'?'dark':'light')}
+if(tgw){try{tgw.ready();tgw.expand();applyTheme();tgw.onEvent('themeChanged',applyTheme)}catch(e){}}
+function haptic(){try{tgw.HapticFeedback.impactOccurred('light')}catch(e){}}
+
+var pad=function(n){return String(n).padStart(2,'0')};
+var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var parseYmd=function(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
+var addDays=function(s,n){var d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+var todayStr=function(){return ymd(new Date())};
+var nowHM=function(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+var validDate=function(s){return /^\d{4}-\d{2}-\d{2}$/.test(String(s))};
+var validTime=function(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s))};
+var $=function(s){return document.querySelector(s)};
+
+var ICONS={
+  check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  left:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  right:'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  close:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+function icon(n){var t=document.createElement('template');t.innerHTML=ICONS[n];return t.content.firstChild}
+function h(tag,props){
+  var e=document.createElement(tag);
+  props=props||{};
+  Object.keys(props).forEach(function(k){
+    var v=props[k];
+    if(v==null||v===false)return;
+    if(k==='class')e.className=v;
+    else if(k==='text')e.textContent=v;
+    else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?'':v);
+  });
+  for(var i=2;i<arguments.length;i++){
+    [].concat(arguments[i]).forEach(function(c){
+      if(c==null||c===false)return;
+      e.append(c.nodeType?c:document.createTextNode(String(c)));
+    });
+  }
+  return e;
+}
+
+var S={date:todayStr(),filter:'all',tasks:new Map(),users:[],me:null,status:'loading',loaded:false};
+var pending=0,queue=Promise.resolve(),lastFocus=null,toastTimer=null;
+
+function norm(t){
+  return {id:String(t.id),title:String(t.title||'').slice(0,120),date:validDate(t.date)?t.date:null,
+    time:validTime(t.time)?t.time:'',who:(t.who==='1'||t.who==='2'||t.who==='both')?t.who:'both',done:t.done===true};
+}
+function userName(slot){
+  var u=S.users.filter(function(x){return x.slot===slot})[0];
+  return u&&u.name?String(u.name).slice(0,20):(slot==='1'?'Він':'Вона');
+}
+function whoName(w){return w==='both'?'Разом':(w===S.me?'Я':userName(w))}
+function dayTasks(){return Array.from(S.tasks.values()).filter(function(t){return t.date===S.date&&t.title})}
+var cmp=function(x,y){return x.time.localeCompare(y.time)};
+function newId(){return ('c'+Math.random().toString(36).slice(2,9)).padEnd(8,'0')}
+
+/* ---------- мережа ---------- */
+function api(action,payload){
+  var body=Object.assign({initData:initData,action:action},payload||{});
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'})
+    .then(function(r){return r.json()})
+    .then(function(j){
+      if(!j||!j.ok){var e=new Error((j&&j.error)||'server');e.code=(j&&j.error)||'server';throw e}
+      return j;
+    });
+}
+function applyState(j){
+  S.users=j.users||[];S.me=j.me&&j.me.slot;
+  S.tasks=new Map((j.tasks||[]).map(function(t){return [String(t.id),norm(t)]}));
+  S.status='ok';S.loaded=true;render();
+}
+function fail(e){
+  if(e&&e.code==='auth')S.status='noauth';
+  else if(e&&e.code==='forbidden')S.status='forbidden';
+  else if(S.loaded)toast('Не вдалося зберегти. Перевір звʼязок.');
+  else S.status='error';
+  render();
+}
+function refresh(){return api('list').then(applyState).catch(function(e){fail(e);if(S.loaded&&!(e&&(e.code==='auth'||e.code==='forbidden'))){S.status='error';render()}})}
+function enqueue(action,payload){
+  pending++;
+  queue=queue.then(function(){return api(action,payload)}).then(function(j){if(pending===1)applyState(j)})
+    .catch(function(e){fail(e);return refresh()}).then(function(){pending--});
+  return queue;
+}
+
+/* ---------- дії ---------- */
+function toggle(t){
+  haptic();
+  var nd=!t.done;
+  S.tasks.set(t.id,Object.assign({},t,{done:nd}));render();
+  enqueue('patch',{id:t.id,patch:{done:nd}});
+}
+function saveTask(t){
+  S.tasks.set(t.id,norm(t));render();
+  enqueue('save',{tasks:[{id:t.id,title:t.title,date:t.date,time:t.time,who:t.who}]});
+}
+function deleteTask(id){S.tasks.delete(id);render();enqueue('del',{id:id})}
+function moveTasks(ids,date){
+  ids.forEach(function(id){var t=S.tasks.get(id);if(t)S.tasks.set(id,Object.assign({},t,{date:date}))});
+  render();enqueue('move',{ids:ids,date:date});
+}
+function applyTemplate(){
+  var tpl=[['Сніданок','08:30','both'],['Покупки','','1'],['Прибирання','','2'],['Прогулянка','18:00','both'],['Вечеря','19:30','both'],['Фільм або книга','21:00','both']];
+  var list=tpl.map(function(x){return {id:newId(),title:x[0],time:x[1],date:S.date,who:x[2]}});
+  list.forEach(function(t){S.tasks.set(t.id,norm(t))});render();
+  enqueue('save',{tasks:list});
+}
+
+/* ---------- інтерфейс ---------- */
+function toast(msg){
+  var t=$('#toast');t.textContent=msg;t.hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},4200);
+}
+function openSheet(node,focusEl){
+  lastFocus=document.activeElement;
+  $('#sheet-body').replaceChildren(node);
+  $('#scrim').hidden=false;$('#sheet').hidden=false;
+  if(focusEl)focusEl.focus();
+}
+function closeSheet(){
+  $('#scrim').hidden=true;$('#sheet').hidden=true;
+  if(lastFocus&&lastFocus.focus&&document.contains(lastFocus))lastFocus.focus();
+}
+function sheetHead(title){
+  return h('div',{class:'sh-head'},h('h2',{text:title}),
+    h('button',{class:'ibtn',type:'button','aria-label':'Закрити',onclick:closeSheet},icon('close')));
+}
+function whoSeg(current,onPick){
+  var wrap=h('div',{class:'seg',role:'group','aria-label':'Чия справа'});
+  function paint(){
+    wrap.replaceChildren.apply(wrap,['1','2','both'].map(function(w){
+      return h('button',{type:'button','data-who':w,'aria-pressed':String(current===w),text:whoName(w),
+        onclick:function(){current=w;onPick(w);paint()}});
+    }));
+  }
+  paint();
+  return wrap;
+}
+function fmtShort(s){return parseYmd(s).toLocaleDateString('uk-UA',{day:'numeric',month:'long'})}
+function relLabel(s){
+  var t=todayStr();
+  if(s===t)return 'сьогодні';
+  if(s===addDays(t,1))return 'завтра';
+  if(s===addDays(t,-1))return 'вчора';
+  return '';
+}
+
+function openTask(t){
+  var isNew=!t;
+  var cur=t||{title:'',time:'',date:S.date,who:S.me||'both',done:false};
+  var who=cur.who;
+  var title=h('input',{class:'inp',id:'f-title',type:'text',maxlength:'120',placeholder:'Що потрібно зробити?',autocomplete:'off',enterkeyhint:'done'});
+  title.value=cur.title;
+  var time=h('input',{class:'inp',id:'f-time',type:'time'});time.value=cur.time;
+  var date=h('input',{class:'inp',id:'f-date',type:'date'});date.value=cur.date||S.date;
+  var chips=isNew?h('div',{class:'chips'},['Сніданок','Прогулянка','Покупки','Вечеря','Прибирання','Зателефонувати'].map(function(s){
+    return h('button',{class:'chip',type:'button',text:s,onclick:function(){title.value=s;title.focus()}});
+  })):null;
+  function save(){
+    var tt=title.value.trim();
+    if(!tt){toast('Напиши, що потрібно зробити.');title.focus();return}
+    var d=validDate(date.value)?date.value:S.date;
+    var tm=validTime(time.value)?time.value:'';
+    saveTask({id:cur.id||newId(),title:tt,time:tm,date:d,who:who,done:!!cur.done});
+    if(isNew||d!==S.date){S.date=d;render()}
+    closeSheet();
+  }
+  title.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();save()}});
+  var actions=h('div',{class:'actions'},h('button',{class:'btn primary',type:'button',text:isNew?'Додати':'Зберегти',onclick:save}));
+  var extra=null;
+  if(!isNew){
+    var armed=false;
+    var delBtn=h('button',{class:'btn danger',type:'button',text:'Видалити',onclick:function(){
+      if(!armed){armed=true;delBtn.textContent='Точно видалити?';return}
+      deleteTask(cur.id);closeSheet();toast('Справу видалено.');
+    }});
+    var tomorrow=h('button',{class:'btn',type:'button',text:'На завтра',onclick:function(){
+      var nd=addDays(cur.date||S.date,1);moveTasks([cur.id],nd);closeSheet();toast('Перенесено на '+fmtShort(nd)+'.');
+    }});
+    extra=h('div',{class:'actions'},tomorrow,delBtn);
+  }
+  var node=h('div',{},
+    sheetHead(isNew?'Нова справа':'Справа'),
+    h('div',{class:'field'},h('label',{for:'f-title',text:'Що'}),title),
+    chips,
+    h('div',{class:'two'},
+      h('div',{class:'field'},h('label',{for:'f-time',text:'О котрій'}),
+        h('div',{class:'timebox'},time,h('button',{class:'ibtn',type:'button','aria-label':'Без часу',onclick:function(){time.value=''}},icon('close')))),
+      h('div',{class:'field'},h('label',{for:'f-date',text:'Коли'}),date)),
+    h('div',{class:'field'},h('span',{class:'lbl',text:'Чия справа'}),whoSeg(who,function(w){who=w})),
+    actions,extra);
+  openSheet(node,isNew?title:null);
+}
+
+/* ---------- відмальовування ---------- */
+function renderTop(){
+  $('#h-date').textContent=fmtShort(S.date);
+  var wd=parseYmd(S.date).toLocaleDateString('uk-UA',{weekday:'long'});
+  var rel=relLabel(S.date);
+  $('#h-sub').textContent=rel?wd+' · '+rel:wd;
+  $('#btn-today').hidden=(S.date===todayStr());
+  var cls='dot warn',msg='Завантаження…';
+  if(S.status==='ok'){cls='dot ok';msg='Спільний план'}
+  else if(S.status==='error'){msg='Немає звʼязку'}
+  else if(S.status==='noauth'||S.status==='forbidden'||S.status==='config'){msg='Немає доступу'}
+  $('#dot').className=cls;$('#status-txt').textContent=msg;
+  var bt='';
+  if(S.status==='noauth')bt=initData?'Сесія застаріла. Закрий застосунок і відкрий знову кнопкою «План» у боті.':'Відкрий застосунок із Telegram: кнопка «План» у чаті з ботом.';
+  else if(S.status==='forbidden')bt='Тебе ще немає в боті. Надішли боту /join КОД, потім відкрий застосунок знову.';
+  else if(S.status==='config')bt='Застосунок відкрито без адреси API. Відкрий його кнопкою «План» у боті.';
+  else if(S.status==='error'&&S.loaded)bt='Немає звʼязку. Показано останні збережені дані.';
+  var b=$('#banner');b.hidden=!bt;b.textContent=bt;
+  $('#fab').hidden=!(S.status==='ok'||(S.status==='error'&&S.loaded));
+}
+function renderProgress(list){
+  var box=$('#progress');
+  if(!list.length){box.replaceChildren();return}
+  var done=list.filter(function(t){return t.done}).length,total=list.length;
+  var bar=h('div',{class:'bar'},h('i'));
+  bar.firstChild.style.width=Math.round(done/total*100)+'%';
+  var who=['1','2','both'].map(function(w){
+    var all=list.filter(function(t){return t.who===w});
+    if(!all.length)return null;
+    var d=all.filter(function(t){return t.done}).length;
+    return h('span',{'data-who':w},h('i'),whoName(w)+' '+d+'/'+all.length);
+  });
+  box.replaceChildren(h('div',{class:'prog'},
+    h('div',{class:'prog-top'},h('span',{class:'prog-num',text:done}),h('span',{class:'prog-den',text:'/'+total}),
+      h('span',{class:'prog-lbl',text:done===total?'Усе зроблено':'зроблено'})),
+    bar,h('div',{class:'prog-who'},who)));
+}
+function renderFilters(){
+  var defs=[['all','Усі',null],['1',whoName('1'),'1'],['2',whoName('2'),'2'],['both','Разом','both']];
+  $('#filters').replaceChildren.apply($('#filters'),defs.map(function(d){
+    var attrs={class:'fbtn',type:'button','aria-pressed':String(S.filter===d[0]),onclick:function(){S.filter=d[0];render()}};
+    if(d[2])attrs['data-who']=d[2];
+    return h('button',attrs,d[2]?h('i'):null,d[1]);
+  }));
+}
+function taskRow(t,isToday){
+  var late=isToday&&t.time&&!t.done&&t.time<nowHM();
+  return h('li',{class:'task'+(t.done?' done':''),'data-who':t.who},
+    h('button',{class:'chk',type:'button','aria-pressed':String(t.done),'aria-label':'Виконано: '+t.title,
+      onclick:function(){toggle(t)}},h('span',{},icon('check'))),
+    h('button',{class:'tbody',type:'button',onclick:function(){openTask(t)}},
+      h('span',{class:'tt',text:t.title}),
+      h('span',{class:'meta'},
+        t.time?h('span',{class:'tm'+(late?' late':''),text:t.time+(late?' · прострочено':'')}):null,
+        h('span',{class:'who-chip',text:whoName(t.who)}))));
+}
+function renderList(){
+  var box=$('#list'),carry=$('#carry');
+  carry.replaceChildren();
+  if(S.status!=='ok'&&!S.loaded){
+    $('#progress').replaceChildren();
+    var m=S.status==='loading'?'Завантажую спільний план…':(S.status==='error'?'Не вдалося завантажити план. Перевір інтернет і відкрий застосунок знову.':'');
+    box.replaceChildren(m?h('div',{class:'empty'},h('p',{text:m})):'');
+    return;
+  }
+  var all=dayTasks();
+  renderProgress(all);
+  var list=all.filter(function(t){return S.filter==='all'||t.who===S.filter});
+  var isToday=S.date===todayStr();
+  if(!all.length){
+    box.replaceChildren(h('div',{class:'empty'},h('h2',{text:'На цей день порожньо'}),
+      h('p',{text:'Додай першу справу або візьми приклад і зміни його під себе.'}),
+      h('div',{class:'row'},
+        h('button',{class:'btn primary',type:'button',text:'Додати справу',onclick:function(){openTask(null)}}),
+        h('button',{class:'btn',type:'button',text:'Заповнити прикладом дня',onclick:applyTemplate}))));
+    return;
+  }
+  if(!list.length){
+    box.replaceChildren(h('div',{class:'empty'},h('p',{text:'Для цього фільтра справ немає.'})));
+  }else{
+    var timed=list.filter(function(t){return t.time}).sort(cmp);
+    var untimed=list.filter(function(t){return !t.time});
+    var parts=[];
+    if(timed.length)parts.push(h('ul',{class:'list'},timed.map(function(t){return taskRow(t,isToday)})));
+    if(untimed.length){
+      if(timed.length)parts.push(h('div',{class:'sec',text:'Без часу'}));
+      parts.push(h('ul',{class:'list'},untimed.map(function(t){return taskRow(t,isToday)})));
+    }
+    box.replaceChildren.apply(box,parts);
+  }
+  var undone=all.filter(function(t){return !t.done});
+  if(undone.length&&S.date<=todayStr()){
+    carry.replaceChildren(h('button',{class:'btn carry',type:'button',text:'Перенести невиконане на завтра ('+undone.length+')',onclick:function(){
+      moveTasks(undone.map(function(t){return t.id}),addDays(S.date,1));toast('На завтра перенесено: '+undone.length+'.');
+    }}));
+  }
+}
+function render(){renderTop();renderFilters();renderList()}
+
+/* ---------- запуск ---------- */
+$('#btn-prev').appendChild(icon('left'));
+$('#btn-next').appendChild(icon('right'));
+$('#fab').appendChild(icon('plus'));
+$('#btn-prev').addEventListener('click',function(){S.date=addDays(S.date,-1);render()});
+$('#btn-next').addEventListener('click',function(){S.date=addDays(S.date,1);render()});
+$('#btn-today').addEventListener('click',function(){S.date=todayStr();render()});
+$('#fab').addEventListener('click',function(){openTask(null)});
+$('#scrim').addEventListener('click',closeSheet);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+
+render();
+if(!initData){S.status='noauth';render()}
+else if(!API_URL){S.status='config';render()}
+else{
+  refresh();
+  setInterval(function(){if(!document.hidden&&pending===0&&$('#sheet').hidden&&(S.status==='ok'||S.status==='error'))refresh()},20000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&pending===0)refresh()});
+  setInterval(function(){if($('#sheet').hidden)render()},60000);
+}
+})();
+</script>
+</body>
+</html>
